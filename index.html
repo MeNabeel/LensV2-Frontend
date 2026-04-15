@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SkinLens v2 — Accurate Skin Analysis</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Karla:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+
+<style>
+/* ══════════════════════════════════════════════
+   DESIGN SYSTEM  — Dark Lab / Scientific
+   ══════════════════════════════════════════════ */
+:root {
+  --bg:       #0D0F14;
+  --surface:  #14171F;
+  --raised:   #1C202C;
+  --border:   #272C3A;
+  --muted:    #3A4055;
+  --subtle:   #5A6278;
+  --text:     #E8ECF5;
+  --dim:      #8D95AA;
+
+  --green:    #4ADE80;
+  --green-dim:#1A3A27;
+  --cyan:     #22D3EE;
+  --cyan-dim: #0D2D35;
+  --amber:    #FBBF24;
+  --amber-dim:#352808;
+  --rose:     #FB7185;
+  --rose-dim: #350B16;
+  --violet:   #A78BFA;
+  --violet-dim:#1E1535;
+
+  /* per skin type accent */
+  --c-Oily:        #FBBF24;
+  --c-Dry:         #22D3EE;
+  --c-Combination: #4ADE80;
+  --c-Sensitive:   #FB7185;
+  --c-Normal:      #A78BFA;
+
+  --r: 12px;
+  --font-display: 'Syne', sans-serif;
+  --font-body:    'Karla', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ── Noise texture overlay ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0;
+}
+
+.app {
+  position: relative; z-index: 1;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+}
+
+/* ── Header ── */
+.header { margin-bottom: 52px; }
+.header-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 20px;
+}
+.pulse {
+  width: 7px; height: 7px;
+  background: var(--green);
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:.4; transform:scale(.7); }
+}
+.header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 6vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1.05;
+  color: var(--text);
+  margin-bottom: 14px;
+}
+.header h1 span { color: var(--cyan); }
+.header p {
+  color: var(--dim);
+  font-size: .95rem;
+  font-weight: 300;
+  max-width: 520px;
+  line-height: 1.7;
+}
+
+/* ── Two-column layout ── */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 700px) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+/* ── Panel ── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 24px;
+}
+.panel-title {
+  font-family: var(--font-display);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 18px;
+  display: flex; align-items: center; gap: 10px;
+}
+.panel-title::after {
+  content:''; flex: 1; height:1px; background: var(--border);
+}
+
+/* ── Guidelines ── */
+.guidelines { margin-bottom: 20px; }
+.guideline-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.g-item {
+  display: flex; align-items: flex-start; gap: 8px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: .82rem;
+  color: var(--dim);
+  line-height: 1.4;
+  transition: border-color .2s;
+}
+.g-item:hover { border-color: var(--muted); }
+.g-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+.g-item.bad { border-color: var(--rose-dim); color: #F87171; }
+.g-item.good { border-color: var(--green-dim); }
+.g-item.good .g-icon { filter: none; }
+
+/* ── Upload zone ── */
+.upload-zone {
+  border: 2px dashed var(--muted);
+  border-radius: 10px;
+  padding: 36px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  background: var(--raised);
+  position: relative;
+  overflow: hidden;
+}
+.upload-zone::before {
+  content:'';
+  position:absolute; inset:0;
+  background: radial-gradient(circle at 50% 0%, rgba(34,211,238,.04), transparent 60%);
+  pointer-events:none;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--cyan);
+  background: var(--bg);
+}
+.upload-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
+.upload-icon { font-size: 2.2rem; margin-bottom: 12px; display: block; }
+.upload-zone strong {
+  display:block;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.upload-zone p { color: var(--dim); font-size: .83rem; }
+
+/* ── Preview ── */
+.preview-wrap { position:relative; border-radius:10px; overflow:hidden; }
+.preview-img { width:100%; max-height:320px; object-fit:cover; display:block; }
+.preview-change {
+  position:absolute; top:10px; right:10px;
+  background:rgba(13,15,20,.85);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:5px 12px;
+  font-family:var(--font-body);
+  font-size:.78rem;
+  color:var(--text);
+  cursor:pointer;
+  transition:background .2s;
+}
+.preview-change:hover { background: var(--raised); }
+
+/* ── Analyze button ── */
+.btn-analyze {
+  width:100%; padding:15px;
+  background: var(--cyan);
+  color: var(--bg);
+  border:none; border-radius:10px;
+  font-family:var(--font-display);
+  font-size:.95rem; font-weight:700;
+  letter-spacing:.5px;
+  cursor:pointer; margin-top:14px;
+  transition: all .2s;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+}
+.btn-analyze:hover:not(:disabled) {
+  background: #67E8F9;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px rgba(34,211,238,.25);
+}
+.btn-analyze:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+
+/* ── Spinner ── */
+.spinner {
+  width:16px; height:16px;
+  border:2px solid rgba(13,15,20,.3);
+  border-top-color:var(--bg);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* ── Error ── */
+.error-box {
+  background: var(--rose-dim);
+  border: 1px solid #7F1D1D;
+  border-radius:9px; padding:14px 16px;
+  color: #FCA5A5;
+  font-size:.88rem;
+  margin-top:12px;
+  display:flex; gap:10px; align-items:flex-start;
+  line-height:1.5;
+}
+
+/* ══════════════════════════════════════════════
+   RESULTS AREA
+   ══════════════════════════════════════════════ */
+.results-area { margin-top: 20px; animation: fadeUp .45s ease both; }
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(20px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+/* ── Skin type hero ── */
+.result-hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 28px;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.result-hero::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:3px;
+  background: var(--type-color, var(--cyan));
+}
+.result-type-row {
+  display:flex; align-items:center; gap:20px; margin-bottom:20px;
+}
+.type-badge {
+  width:64px; height:64px; border-radius:50%;
+  background: var(--type-bg, var(--cyan-dim));
+  border: 2px solid var(--type-color, var(--cyan));
+  display:grid; place-items:center;
+  font-size:1.7rem; flex-shrink:0;
+}
+.type-label {
+  font-family:var(--font-display);
+  font-size:2.2rem; font-weight:800;
+  color: var(--type-color, var(--cyan));
+  line-height:1; margin-bottom:4px;
+}
+.type-desc { color:var(--dim); font-size:.88rem; font-weight:300; max-width:440px; line-height:1.6; }
+
+/* confidence bar */
+.confidence-row { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+.conf-label { font-size:.75rem; font-weight:600; letter-spacing:1px;
+              text-transform:uppercase; color:var(--subtle); white-space:nowrap; }
+.conf-bar-bg {
+  flex:1; height:6px; background:var(--raised);
+  border-radius:3px; overflow:hidden; border:1px solid var(--border);
+}
+.conf-bar-fill {
+  height:100%; border-radius:3px;
+  background: var(--type-color, var(--cyan));
+  transition:width .8s cubic-bezier(.22,1,.36,1);
+}
+.conf-value {
+  font-family:var(--font-display);
+  font-size:.9rem; font-weight:700;
+  color: var(--type-color, var(--cyan));
+  width:42px; text-align:right;
+}
+
+/* ── Score breakdown ── */
+.scores-grid {
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:8px;
+  margin-bottom:20px;
+}
+@media(max-width:640px) { .scores-grid { grid-template-columns:repeat(3,1fr); } }
+
+.score-card {
+  background:var(--raised);
+  border:1px solid var(--border);
+  border-radius:9px; padding:12px 10px;
+  text-align:center;
+  transition: border-color .2s;
+}
+.score-card.winner {
+  border-color: var(--type-color, var(--cyan));
+  background: color-mix(in srgb, var(--type-color,var(--cyan)) 6%, var(--raised));
+}
+.score-card-type {
+  font-family:var(--font-display);
+  font-size:.7rem; font-weight:700;
+  letter-spacing:.5px; text-transform:uppercase;
+  color:var(--dim); margin-bottom:6px;
+}
+.score-card.winner .score-card-type { color: var(--type-color, var(--cyan)); }
+.score-card-val {
+  font-family:var(--font-display);
+  font-size:1.35rem; font-weight:800;
+  color:var(--text);
+}
+.score-card-bar-bg {
+  height:3px; background:var(--muted);
+  border-radius:2px; overflow:hidden; margin-top:6px;
+}
+.score-card-bar-fill {
+  height:100%; border-radius:2px;
+  transition:width .7s ease;
+}
+
+/* ── Metrics ── */
+.metrics-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+@media(max-width:500px){ .metrics-grid { grid-template-columns:1fr; } }
+
+.metric-row {
+  background:var(--raised); border:1px solid var(--border);
+  border-radius:9px; padding:12px 14px;
+}
+.metric-top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+.metric-name { font-size:.72rem; font-weight:600; letter-spacing:1px;
+               text-transform:uppercase; color:var(--subtle); }
+.metric-val  { font-family:var(--font-display); font-size:1.1rem; font-weight:700; color:var(--text); }
+.metric-bar-bg { height:3px; background:var(--muted); border-radius:2px; overflow:hidden; }
+.metric-bar-fill { height:100%; border-radius:2px; transition:width .7s ease; }
+.metric-hint { font-size:.7rem; color:var(--subtle); margin-top:4px; }
+
+/* ── Image tabs ── */
+.img-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+.img-tab {
+  padding:6px 14px; border-radius:20px;
+  border:1px solid var(--border); background:transparent;
+  font-family:var(--font-body); font-size:.78rem;
+  color:var(--dim); cursor:pointer; font-weight:500;
+  transition:all .15s;
+}
+.img-tab.active, .img-tab:hover {
+  background:var(--raised); border-color:var(--muted); color:var(--text);
+}
+.img-tab.active { border-color:var(--cyan); color:var(--cyan); }
+.img-display img { width:100%; border-radius:9px; display:block; }
+
+/* ── Divider ── */
+.divider { height:1px; background:var(--border); margin:20px 0; }
+
+/* ── Tips ── */
+.tips-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:10px; }
+.tip {
+  border-radius:9px; padding:14px;
+  background:var(--raised); border:1px solid var(--border);
+  font-size:.83rem; line-height:1.5; color:var(--dim);
+  transition:border-color .2s;
+}
+.tip:hover { border-color:var(--muted); }
+.tip strong { display:block; font-weight:600; font-size:.85rem; color:var(--text); margin-bottom:3px; }
+
+/* ── Regions table ── */
+.regions-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+.regions-table th {
+  text-align:left; font-family:var(--font-display);
+  font-size:.68rem; letter-spacing:1px; text-transform:uppercase;
+  color:var(--subtle); padding:0 0 8px; font-weight:700;
+}
+.regions-table td { padding:5px 0; color:var(--dim); border-top:1px solid var(--border); }
+.regions-table td:last-child { text-align:right; font-family:var(--font-display);
+  font-weight:600; color:var(--text); }
+
+/* ── Footer ── */
+.footer { text-align:center; color:var(--muted); font-size:.75rem;
+          margin-top:60px; letter-spacing:.5px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.7/axios.min.js"></script>
+
+<script type="text/babel">
+const { useState, useRef, useCallback } = React;
+const API = "http://localhost:5000/api/detect";
+
+// ── Static metadata ────────────────────────────────────────────
+const META = {
+  Oily: {
+    emoji:"💧", color:"var(--amber)", bg:"var(--amber-dim)",
+    desc:"Excess sebum production causes a shiny, greasy surface — especially in the T-zone. Pores may appear enlarged.",
+    tips:[
+      {t:"Foaming cleanser twice daily",b:"Removes excess oil without stripping the barrier."},
+      {t:"Oil-free moisturiser",b:"Choose gel-based, non-comedogenic formulas."},
+      {t:"BHA (salicylic acid)",b:"Dissolves inside pores to reduce shine and breakouts."},
+      {t:"Clay mask weekly",b:"Kaolin or bentonite absorbs sebum between cleansers."},
+    ],
+  },
+  Dry: {
+    emoji:"🌾", color:"var(--cyan)", bg:"var(--cyan-dim)",
+    desc:"Insufficient moisture and lipids lead to tight, flaky, or dull skin — especially after washing or in cold air.",
+    tips:[
+      {t:"Cream moisturiser",b:"Apply within 3 min of washing to lock in water."},
+      {t:"Hyaluronic acid serum",b:"Attracts atmospheric moisture into the skin layers."},
+      {t:"Gentle, sulphate-free cleanser",b:"Preserves the natural acid mantle."},
+      {t:"Home humidifier",b:"Keep ambient humidity ≥ 45 %, especially at night."},
+    ],
+  },
+  Combination: {
+    emoji:"🌗", color:"var(--green)", bg:"var(--green-dim)",
+    desc:"T-zone (forehead, nose, chin) is oily and shiny while cheeks tend to be normal or slightly dry.",
+    tips:[
+      {t:"Zone-specific skincare",b:"Gel on T-zone, cream on cheeks — separately."},
+      {t:"Niacinamide",b:"Regulates oil in the T-zone while hydrating cheeks."},
+      {t:"Balancing toner",b:"Use after cleansing to even out sebum production."},
+      {t:"Multi-masking",b:"Clay on T-zone + hydrating mask on cheeks at once."},
+    ],
+  },
+  Sensitive: {
+    emoji:"🌸", color:"var(--rose)", bg:"var(--rose-dim)",
+    desc:"Skin reacts easily to products and environmental triggers — showing redness, stinging, or irritation.",
+    tips:[
+      {t:"Patch test religiously",b:"Test all new products on the inner wrist for 48 h."},
+      {t:"Fragrance-free only",b:"Synthetic fragrances are the #1 trigger for reactions."},
+      {t:"Centella asiatica",b:"Clinically proven to calm redness and strengthen barrier."},
+      {t:"Mineral SPF",b:"Zinc oxide is gentler than chemical UV filters."},
+    ],
+  },
+  Normal: {
+    emoji:"✨", color:"var(--violet)", bg:"var(--violet-dim)",
+    desc:"Balanced sebum production, even texture, minimal sensitivity — the skin type most people aspire to.",
+    tips:[
+      {t:"Maintain, don't over-treat",b:"Avoid stripping the barrier with harsh actives."},
+      {t:"SPF every morning",b:"Sun damage is the fastest way to disrupt Normal skin."},
+      {t:"Light antioxidant serum",b:"Vitamin C protects and brightens without overfilling."},
+      {t:"Weekly exfoliation",b:"Keep cell turnover healthy — once is plenty."},
+    ],
+  },
+};
+
+const SCORE_COLORS = {
+  Oily:"#FBBF24", Dry:"#22D3EE",
+  Combination:"#4ADE80", Sensitive:"#FB7185", Normal:"#A78BFA"
+};
+
+const METRIC_CFG = [
+  {key:"brightness", label:"Brightness",   max:255, color:"#FBBF24", hint:"≤130 dry · ≥175 oily"},
+  {key:"texture",    label:"Texture (Lap.Var)", max:400, color:"#22D3EE", hint:"≤80 smooth · ≥180 rough"},
+  {key:"tzone_diff", label:"T-Zone Δ",     max:50,  color:"#4ADE80", hint:"≥12 → Combination"},
+  {key:"redness",    label:"Redness (R-G)", max:40, color:"#FB7185", hint:"≥18 → Sensitive"},
+];
+
+const GUIDELINES = [
+  {icon:"☀️", text:"Use natural, diffused light — not flash", good:true},
+  {icon:"👤", text:"Face directly forward — no tilting", good:true},
+  {icon:"🚿", text:"Freshly washed face — no makeup or filters", good:true},
+  {icon:"📐", text:"Fill the frame — not too far from camera", good:true},
+  {icon:"🚫", text:"No strong shadows across face", bad:true},
+  {icon:"🚫", text:"No multiple faces in frame", bad:true},
+];
+
+// ── Components ─────────────────────────────────────────────────
+
+function Guidelines() {
+  return (
+    <div className="guidelines">
+      <div className="panel-title">Photo Guidelines</div>
+      <div className="guideline-grid">
+        {GUIDELINES.map((g,i)=>(
+          <div key={i} className={`g-item ${g.bad?"bad":"good"}`}>
+            <span className="g-icon">{g.icon}</span>
+            <span>{g.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MetricBar({cfg, value}) {
+  const pct = Math.min(100, Math.max(0, value/cfg.max*100));
+  return (
+    <div className="metric-row">
+      <div className="metric-top">
+        <span className="metric-name">{cfg.label}</span>
+        <span className="metric-val">{value}</span>
+      </div>
+      <div className="metric-bar-bg">
+        <div className="metric-bar-fill"
+             style={{width:`${pct}%`, background:cfg.color}} />
+      </div>
+      <div className="metric-hint">{cfg.hint}</div>
+    </div>
+  );
+}
+
+function ScoreBreakdown({scores, winner}) {
+  const maxScore = Math.max(...Object.values(scores));
+  return (
+    <div>
+      <div className="panel-title">Score Breakdown</div>
+      <div className="scores-grid">
+        {Object.entries(scores).map(([type, val])=>{
+          const pct = maxScore > 0 ? (val/maxScore)*100 : 0;
+          const isWinner = type === winner;
+          return (
+            <div key={type} className={`score-card ${isWinner?"winner":""}`}>
+              <div className="score-card-type">{type}</div>
+              <div className="score-card-val">{(val*100).toFixed(0)}</div>
+              <div className="score-card-bar-bg">
+                <div className="score-card-bar-fill"
+                     style={{width:`${pct}%`, background:SCORE_COLORS[type]}} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ImageTabs({images, original}) {
+  const [tab, setTab] = useState("original");
+  const tabs = [
+    {key:"original",  label:"📸 Original"},
+    {key:"face_bbox", label:"📦 Face Box"},
+    {key:"grayscale", label:"⬜ Grayscale"},
+    {key:"edges",     label:"✏️ Edges"},
+    {key:"tzone",     label:"📍 T-Zone"},
+    {key:"skin_mask", label:"🎭 Skin Mask"},
+  ];
+  const src = tab === "original" ? original
+    : `data:image/png;base64,${images[tab]}`;
+  return (
+    <div>
+      <div className="panel-title">Analysis Visuals</div>
+      <div className="img-tabs">
+        {tabs.map(t=>(
+          <button key={t.key}
+                  className={`img-tab ${tab===t.key?"active":""}`}
+                  onClick={()=>setTab(t.key)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="img-display"><img src={src} alt={tab}/></div>
+    </div>
+  );
+}
+
+function RegionsTable({regions}) {
+  const rows = [
+    {name:"Forehead",    val:regions.forehead},
+    {name:"Nose",        val:regions.nose},
+    {name:"Left Cheek",  val:regions.left_cheek},
+    {name:"Right Cheek", val:regions.right_cheek},
+    {name:"Chin",        val:regions.chin},
+  ];
+  return (
+    <table className="regions-table">
+      <thead>
+        <tr><th>Region</th><th>Brightness</th></tr>
+      </thead>
+      <tbody>
+        {rows.map(r=>(
+          <tr key={r.name}><td>{r.name}</td><td>{r.val.toFixed(1)}</td></tr>
+        ))}
+        <tr>
+          <td style={{color:"#4ADE80", fontWeight:600}}>T-Zone mean</td>
+          <td style={{color:"#4ADE80"}}>{regions.tzone_mean.toFixed(1)}</td>
+        </tr>
+        <tr>
+          <td style={{color:"#22D3EE", fontWeight:600}}>Cheek mean</td>
+          <td style={{color:"#22D3EE"}}>{regions.cheek_mean.toFixed(1)}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+function ResultArea({result, previewUrl}) {
+  const meta    = META[result.skin_type] || META.Normal;
+  const details = result.details;
+
+  return (
+    <div className="results-area">
+
+      {/* Hero */}
+      <div className="result-hero"
+           style={{"--type-color":meta.color, "--type-bg":meta.bg}}>
+
+        <div className="result-type-row">
+          <div className="type-badge">{meta.emoji}</div>
+          <div>
+            <div className="type-label">{result.skin_type}</div>
+            <div className="type-desc">{meta.desc}</div>
+          </div>
+        </div>
+
+        <div className="confidence-row">
+          <span className="conf-label">Confidence</span>
+          <div className="conf-bar-bg">
+            <div className="conf-bar-fill" style={{width:`${result.confidence}%`}} />
+          </div>
+          <span className="conf-value">{result.confidence}%</span>
+        </div>
+      </div>
+
+      {/* Two-column detail */}
+      <div className="layout">
+        <div>
+          {/* Score breakdown */}
+          <div className="panel" style={{marginBottom:16}}>
+            <ScoreBreakdown scores={result.scores} winner={result.skin_type} />
+          </div>
+
+          {/* Metric bars */}
+          <div className="panel" style={{marginBottom:16}}>
+            <div className="panel-title">Raw Metrics</div>
+            <div className="metrics-grid">
+              {METRIC_CFG.map(cfg=>(
+                <MetricBar key={cfg.key} cfg={cfg}
+                           value={cfg.key==="tzone_diff"
+                             ? details.tzone_diff
+                             : details[cfg.key]} />
+              ))}
+            </div>
+          </div>
+
+          {/* Region analysis */}
+          <div className="panel">
+            <div className="panel-title">Regional Brightness</div>
+            <RegionsTable regions={details.regions} />
+          </div>
+        </div>
+
+        <div>
+          {/* Image tabs */}
+          <div className="panel" style={{marginBottom:16}}>
+            <ImageTabs images={result.images} original={previewUrl} />
+          </div>
+
+          {/* Skincare tips */}
+          <div className="panel">
+            <div className="panel-title">Skincare Tips</div>
+            <div className="tips-grid">
+              {meta.tips.map((tip,i)=>(
+                <div key={i} className="tip">
+                  <strong>{tip.t}</strong>{tip.b}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  );
+}
+
+// ── Main App ────────────────────────────────────────────────────
+function App() {
+  const [file,    setFile]    = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [result,  setResult]  = useState(null);
+  const [error,   setError]   = useState(null);
+  const [drag,    setDrag]    = useState(false);
+
+  const handleFile = useCallback(f => {
+    if (!f) return;
+    setFile(f); setResult(null); setError(null);
+    const r = new FileReader();
+    r.onload = e => setPreview(e.target.result);
+    r.readAsDataURL(f);
+  }, []);
+
+  const onDrop = e => {
+    e.preventDefault(); setDrag(false);
+    handleFile(e.dataTransfer.files[0]);
+  };
+
+  const analyze = async () => {
+    if (!file) return;
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const fd = new FormData();
+      fd.append("image", file);
+      const {data} = await axios.post(API, fd, {
+        headers:{"Content-Type":"multipart/form-data"},
+        timeout: 35000,
+      });
+      setResult(data);
+    } catch(err) {
+      const msg = err.response?.data?.error
+        || (err.code==="ECONNABORTED" ? "Request timed out."
+          : err.message?.includes("Network") ? "Cannot connect to backend. Start: python app.py"
+          : err.message);
+      setError(msg);
+    } finally { setLoading(false); }
+  };
+
+  return (
+    <div className="app">
+
+      <header className="header">
+        <div className="header-eyebrow">
+          <span className="pulse"></span>
+          Rule-Based · OpenCV · No ML
+        </div>
+        <h1>Skin<span>Lens</span> v2</h1>
+        <p>Upload a face photo. The engine validates your image, normalises lighting with CLAHE, isolates skin pixels, and runs a five-type weighted analysis — zero machine learning.</p>
+      </header>
+
+      <div className="layout">
+        {/* Left: upload + guidelines */}
+        <div>
+          <div className="panel">
+            <div className="panel-title">Upload Photo</div>
+
+            <Guidelines />
+
+            {!preview ? (
+              <div className={`upload-zone ${drag?"drag-over":""}`}
+                   onDragOver={e=>{e.preventDefault();setDrag(true);}}
+                   onDragLeave={()=>setDrag(false)}
+                   onDrop={onDrop}>
+                <input type="file" accept="image/*"
+                       onChange={e=>handleFile(e.target.files[0])} />
+                <span className="upload-icon">🖼</span>
+                <strong>Click or drag &amp; drop</strong>
+                <p>JPEG · PNG · WebP · BMP</p>
+              </div>
+            ) : (
+              <div className="preview-wrap">
+                <img src={preview} alt="Preview" className="preview-img" />
+                <button className="preview-change"
+                        onClick={()=>{setPreview(null);setFile(null);setResult(null);}}>
+                  ✕ Change
+                </button>
+              </div>
+            )}
+
+            <button className="btn-analyze"
+                    disabled={!file||loading}
+                    onClick={analyze}>
+              {loading
+                ? <><div className="spinner"/> Analyzing…</>
+                : <><span>🔬</span> Detect Skin Type</>}
+            </button>
+
+            {error && (
+              <div className="error-box">
+                <span>⚠️</span>
+                <span>{error}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Detection logic legend */}
+          <div className="panel" style={{marginTop:16}}>
+            <div className="panel-title">How It Works</div>
+            {[
+              {c:"#FBBF24", t:"Oily",        d:"High brightness + smooth texture (low Laplacian variance)"},
+              {c:"#22D3EE", t:"Dry",         d:"High texture variance + low brightness"},
+              {c:"#4ADE80", t:"Combination", d:"T-zone brightness significantly > cheek brightness"},
+              {c:"#FB7185", t:"Sensitive",   d:"Strong red-channel dominance over green"},
+              {c:"#A78BFA", t:"Normal",      d:"All metrics near balanced mid-range values"},
+            ].map(r=>(
+              <div key={r.t} style={{
+                display:"flex", alignItems:"flex-start", gap:10,
+                padding:"8px 0", borderBottom:"1px solid var(--border)"
+              }}>
+                <span style={{
+                  width:9, height:9, borderRadius:"50%",
+                  background:r.c, marginTop:6, flexShrink:0
+                }}/>
+                <div>
+                  <span style={{fontFamily:"var(--font-display)", fontWeight:700,
+                                fontSize:".82rem", color:r.c}}>{r.t}</span>{" "}
+                  <span style={{color:"var(--subtle)", fontSize:".8rem"}}>{r.d}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right: placeholder until result */}
+        {!result && !loading && (
+          <div className="panel" style={{
+            display:"flex", flexDirection:"column",
+            alignItems:"center", justifyContent:"center",
+            minHeight:360, textAlign:"center", gap:12
+          }}>
+            <span style={{fontSize:"3rem", opacity:.3}}>🔬</span>
+            <p style={{color:"var(--muted)", fontSize:".88rem", lineHeight:1.7}}>
+              Results will appear here after analysis.<br/>
+              Follow the photo guidelines for best accuracy.
+            </p>
+          </div>
+        )}
+
+        {loading && (
+          <div className="panel" style={{
+            display:"flex", flexDirection:"column",
+            alignItems:"center", justifyContent:"center",
+            minHeight:360, gap:16
+          }}>
+            <div className="spinner" style={{
+              width:40, height:40,
+              borderWidth:3,
+              border:"3px solid var(--border)",
+              borderTopColor:"var(--cyan)",
+            }}/>
+            <p style={{color:"var(--dim)", fontSize:".88rem"}}>
+              Detecting face → Normalising → Analysing…
+            </p>
+          </div>
+        )}
+      </div>
+
+      {result && <ResultArea result={result} previewUrl={preview} />}
+
+      <footer className="footer">
+        SkinLens v2 · OpenCV rule-based · No data stored or transmitted beyond localhost
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
